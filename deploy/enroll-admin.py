@@ -1,5 +1,7 @@
 """Run privately as root with the admin's Nakama UUID before enabling BONDI_MFA."""
 import base64
+import fcntl
+import tempfile
 import getpass
 import hashlib
 import hmac
@@ -31,8 +33,21 @@ def enroll():
     token = getpass.getpass("Enter the six-digit code to verify setup: ")
     if not hmac.compare_digest(token, code(key, int(time.time()) // 30)):
         sys.exit("Verification failed. Discard that entry and start again.")
-    with path.open("x", opener=lambda p, f: os.open(p, f, 0o600)) as out:
-        out.write("BONDI_MFA_KEYS='" + json.dumps({uid: secret}) + "'\n")
+    with path.with_suffix(".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        keys = {}
+        if path.exists():
+            line = path.read_text().strip()
+            prefix = "BONDI_MFA_KEYS='"
+            if not line.startswith(prefix) or not line.endswith("'"):
+                sys.exit("Unexpected configuration. No changes made.")
+            keys = json.loads(line[len(prefix):-1])
+        if uid in keys:
+            sys.exit("Already enrolled. Discard the new entry.")
+        keys[uid] = secret
+        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as out:
+            out.write("BONDI_MFA_KEYS='" + json.dumps(keys) + "'\n")
+        os.replace(out.name, path)
     print("Verified and saved. Load admin-mfa.env in pdh-web before enabling MFA.")
 
 

@@ -20,8 +20,13 @@ afterAll(async () => {
 it.skipIf(!config)(
   'checks authenticator replay, cookie expiry, and single-use subscription confirmations',
   async () => {
-    for (const name of ['0002_create_early_access_signups', '0005_signup_limits', '0006_security'])
+    for (const name of ['0002_create_early_access_signups', '0005_signup_limits'])
       await pool.query(readFileSync('db/migrations/' + name + '.sql', 'utf8'));
+    await pool.query(
+      "INSERT INTO early_access_signups(email,is_18_plus_confirmed,marketing_consent) VALUES ('old@example.invalid',true,true)"
+    );
+    const migration = readFileSync('db/migrations/0006_security.sql', 'utf8');
+    await pool.query(migration);
     const secret = new Secret().base32;
     vi.stubEnv('BONDI_MFA', 'on');
     vi.stubEnv('BONDI_MFA_KEYS', JSON.stringify({ admin: secret }));
@@ -50,6 +55,11 @@ it.skipIf(!config)(
       "INSERT INTO bondi_pending VALUES ('a@example.invalid',$1,now()+interval '1 hour')",
       [digest(token)]
     );
+    await pool.query(migration);
+    expect(
+      (await pool.query('SELECT pre_confirmation_signup FROM early_access_signups ORDER BY email'))
+        .rows
+    ).toEqual([{ pre_confirmation_signup: false }, { pre_confirmation_signup: true }]);
     await confirm({ method: 'GET', body: { token } } as any, res);
     expect(res.status).toHaveBeenLastCalledWith(405);
     await confirm({ method: 'POST', body: { token } } as any, res);
