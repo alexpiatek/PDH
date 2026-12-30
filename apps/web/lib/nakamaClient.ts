@@ -98,6 +98,8 @@ export interface EnsurePdhMatchRpcResponse {
 
 let clientSingleton: NakamaClient | null = null;
 let sessionSingleton: Session | null = null;
+let sessionGeneration = 0;
+const logoutEvent = 'pdh.nakama.signed_out';
 let socketSingleton: NakamaSocket | null = null;
 let socketConnected = false;
 
@@ -268,6 +270,7 @@ export function hasSignedInPlayerSession(): boolean {
 }
 
 async function getFreshSession(client: NakamaClient): Promise<Session> {
+  const generation = sessionGeneration;
   const deviceId = getOrCreateDeviceId();
   const cached = readStoredSession();
 
@@ -279,10 +282,12 @@ async function getFreshSession(client: NakamaClient): Promise<Session> {
   if (cached && !cached.isrefreshexpired(nowInSeconds() + SESSION_EXPIRY_SKEW_SECONDS)) {
     try {
       const refreshed = await client.sessionRefresh(cached);
+      if (generation !== sessionGeneration) throw Error('Session ended.');
       sessionSingleton = refreshed;
       persistSession(refreshed);
       return refreshed;
     } catch {
+      if (generation !== sessionGeneration) throw Error('Session ended.');
       clearSessionCache();
     }
   }
@@ -290,6 +295,7 @@ async function getFreshSession(client: NakamaClient): Promise<Session> {
   if (process.env.NEXT_PUBLIC_PLAYER_PROFILES !== 'false')
     throw new Error('Sign in with email and password to play.');
   const authenticated = await authenticateDeviceWithRetries(client, deviceId);
+  if (generation !== sessionGeneration) throw Error('Session ended.');
   sessionSingleton = authenticated;
   persistSession(authenticated);
   return authenticated;
@@ -305,9 +311,10 @@ export async function ensureNakamaSession(): Promise<Session> {
   }
 
   const client = getNakamaClient();
-  inFlightSessionPromise = getFreshSession(client).finally(() => {
-    inFlightSessionPromise = null;
+  const pending = getFreshSession(client).finally(() => {
+    if (inFlightSessionPromise === pending) inFlightSessionPromise = null;
   });
+  inFlightSessionPromise = pending;
 
   return inFlightSessionPromise;
 }
@@ -499,7 +506,9 @@ export function formatNakamaError(error: unknown): string {
 }
 
 export async function signInWithEmail(email: string, password: string, create: boolean) {
+  const generation = sessionGeneration;
   const session = await getNakamaClient().authenticateEmail(email.trim(), password, create);
+  if (generation !== sessionGeneration) throw Error('Session ended.');
   socketSingleton?.disconnect(false);
   socketSingleton = null;
   socketConnected = false;
@@ -508,19 +517,57 @@ export async function signInWithEmail(email: string, password: string, create: b
   return session;
 }
 
+function forgetPlayer() {
+  sessionGeneration++;
+  inFlightSessionPromise = null;
+  clearSessionCache();
+  socketSingleton?.disconnect(false);
+  socketSingleton = null;
+  socketConnected = false;
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== logoutEvent || !event.newValue) return;
+    forgetPlayer();
+    window.location.reload();
+  });
+}
+
+async function endAdminSession() {
+  const response = await fetch('/api/admin/logout', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'X-Bondi-Logout': '1' },
+    redirect: 'error',
+    keepalive: true,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok || (await response.json()).ok !== true) throw Error('Logout failed');
+}
+
 export async function signOutPlayer() {
+  const revoked = endAdminSession().then(
+    () => true,
+    () => false
+  );
   const session = sessionSingleton ?? readStoredSession();
+  forgetPlayer();
+  try {
+    window.localStorage.setItem(logoutEvent, String(Date.now()));
+  } catch {
+    // A full storage quota must not interrupt remote sign-out.
+  }
   try {
     if (session)
       await getNakamaClient().sessionLogout(session, session.token, session.refresh_token);
   } catch {
     // Local sign-out must still succeed when Nakama is temporarily unreachable.
-  } finally {
-    socketSingleton?.disconnect(false);
-    socketSingleton = null;
-    socketConnected = false;
-    clearSessionCache();
   }
+  if (!(await revoked))
+    throw Error(
+      'Local sign-out complete. Admin verification may remain valid for up to 10 minutes. Clear site data before sharing this browser.'
+    );
 }
 
 export async function changePlayerPassword(currentPassword: string, newPassword: string) {

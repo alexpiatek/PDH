@@ -52,3 +52,24 @@ export async function checkFactor(req: NextApiRequest, res: NextApiResponse, uid
   res.status(428).json({ error: 'Enter a fresh authenticator code to continue.' });
   return false;
 }
+
+// Keep the last accepted TOTP step so logout cannot enable replay.
+// Match only the presented cookie, even if a replacement session was issued.
+export async function revokeFactor(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  legacyCookie: string
+) {
+  res.setHeader('Set-Cookie', [
+    legacyCookie,
+    cookie + '=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0',
+  ]);
+  const token = req.cookies[cookie];
+  if (!token) return;
+  const pool = getEarlyAccessPool();
+  if (!pool) throw Error('Database unavailable');
+  await pool.query(
+    'UPDATE public.bondi_admin_sessions SET expires=now() WHERE digest=$1 AND expires>now()',
+    [digest(token)]
+  );
+}

@@ -163,8 +163,13 @@ const AdminAnalyticsPage: NextPage = () => {
 
   const logout = async () => {
     setDashboard(null);
-    await signOutPlayer();
-    window.location.assign('/play');
+    try {
+      await signOutPlayer();
+      window.location.assign('/play');
+    } catch (err) {
+      setLoadState('error');
+      setError(err instanceof Error ? err.message : 'Sign-out failed.');
+    }
   };
 
   const summary = dashboard?.summary;
