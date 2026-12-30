@@ -6,6 +6,9 @@ const cookie = '__Host-bondi-admin';
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 export async function checkFactor(req: NextApiRequest, res: NextApiResponse, uid: string) {
   if (process.env.BONDI_MFA !== 'on') return true;
+  // Scope a staged rollout independently of key storage. Missing keys must never bypass MFA.
+  const exempt = process.env.BONDI_MFA_TEMP_EXEMPT_ID;
+  if (exempt === uid && !JSON.parse(process.env.BONDI_MFA_KEYS || '{}')[uid]) return true;
   const pool = getEarlyAccessPool();
   if (!pool) throw Error('Database unavailable');
   const token = req.cookies[cookie];

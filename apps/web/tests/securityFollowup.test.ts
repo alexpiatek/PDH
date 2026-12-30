@@ -45,6 +45,10 @@ it.skipIf(!config)(
     delete req.headers['x-bondi-otp'];
     expect(await checkFactor(req, res, 'admin')).toBe(true);
     expect(await checkFactor(req, res, 'other')).toBe(false);
+    vi.stubEnv('BONDI_MFA_TEMP_EXEMPT_ID', 'other');
+    expect(await checkFactor(req, res, 'other')).toBe(true);
+    expect(await checkFactor(req, res, 'third')).toBe(false);
+    vi.stubEnv('BONDI_MFA_TEMP_EXEMPT_ID', 'admin');
     await pool.query('UPDATE bondi_admin_sessions SET expires=now()');
     expect(await checkFactor(req, res, 'admin')).toBe(false);
     const token = 'a'.repeat(64);
