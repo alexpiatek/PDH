@@ -1,3 +1,4 @@
+import { matchReady } from '../lib/matchReady';
 import { ensureNakamaSession } from '../lib/nakamaClient';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronRight, Copy, MoreHorizontal, Trophy, X } from 'lucide-react';
@@ -1763,6 +1764,8 @@ export const PokerGamePage = ({
       );
     };
 
+    const readiness = matchReady();
+    let joiningSocket: NakamaSocket | undefined;
     const connectNakama = async () => {
       setStatus('Connecting to Nakama...');
       const sanity = startupSanityError();
@@ -1790,6 +1793,7 @@ export const PokerGamePage = ({
       }
 
       const socket = client.createSocket(NAKAMA_USE_SSL, false);
+      joiningSocket = socket;
       socket.onmatchdata = (matchData) => {
         if (disposed) return;
         if (matchData.op_code !== MatchOpCode.ServerMessage) return;
@@ -1797,11 +1801,13 @@ export const PokerGamePage = ({
           const payload = textDecoder.decode(matchData.data);
           const msg = JSON.parse(payload) as ServerMessage;
           onServerMessage(msg);
+          if (msg.type === 'state') readiness.snapshot(matchData.match_id);
         } catch {
           setStatus('Invalid match payload');
         }
       };
       socket.ondisconnect = () => {
+        readiness.close();
         if (disposed) return;
         setStatus('Disconnected');
       };
@@ -1822,6 +1828,10 @@ export const PokerGamePage = ({
         return;
       }
 
+      if (!(await readiness.wait(match.match_id)) || disposed) {
+        throw new Error('Table did not confirm the connection. Please rejoin.');
+      }
+      joiningSocket = undefined;
       if (typeof window !== 'undefined') {
         window.localStorage.setItem(STORAGE_KEYS.matchId, match.match_id);
       }
@@ -1855,17 +1865,19 @@ export const PokerGamePage = ({
       };
 
       setStatus('Connected (nakama)');
-      flushPendingMessages();
       const reconnectPlayerId = sessionUserId ?? existing;
       if (reconnectPlayerId) {
         connectionRef.current.send({ type: 'reconnect', playerId: reconnectPlayerId });
       } else {
         connectionRef.current.send({ type: 'requestState' });
       }
+      flushPendingMessages();
     };
 
     if (USE_NAKAMA_BACKEND) {
       void connectNakama().catch((error) => {
+        joiningSocket?.disconnect(false);
+        joiningSocket = undefined;
         if (!disposed) {
           if ((resolvedForcedMatchId || NAKAMA_MATCH_ID) && isMissingNakamaMatchError(error)) {
             if (typeof window !== 'undefined') {
@@ -1886,6 +1898,8 @@ export const PokerGamePage = ({
 
     return () => {
       disposed = true;
+      readiness.close();
+      joiningSocket?.disconnect(false);
       if (joinTimeoutRef.current !== null) {
         window.clearTimeout(joinTimeoutRef.current);
         joinTimeoutRef.current = null;

@@ -9,6 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- Limit repeated login, registration and table requests independently. Display retry times and wait for table state before reconnecting.
+
 - Update web, email and protocol dependencies and add persistent signup limits and uniform signup responses.
 
 ### Added

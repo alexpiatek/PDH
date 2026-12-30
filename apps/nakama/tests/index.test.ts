@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { InitModule } from '../src/index';
-import {
-  PDH_RPC_ENSURE_MATCH,
-  PDH_RPC_GET_REPLAY,
-  PDH_RPC_TERMINATE_MATCH,
-} from '../src/pdhMatch';
+import { PDH_RPC_ENSURE_MATCH, PDH_RPC_GET_REPLAY, PDH_RPC_TERMINATE_MATCH } from '../src/pdhMatch';
 
 const logger = {
   info: vi.fn(),
@@ -53,4 +49,20 @@ describe('InitModule admin RPC registration', () => {
     expect(registeredRpcIds).toContain(PDH_RPC_GET_REPLAY);
     expect(registeredRpcIds).toContain(PDH_RPC_TERMINATE_MATCH);
   });
+});
+it('requires a working email hook when auth throttling is enabled', () => {
+  const ctx = { env: { BONDI_AUTH_LIMITS: 'on' } };
+  expect(() => InitModule(ctx, logger as any, {} as any, makeInitializer() as any)).toThrow(
+    'email authentication hook'
+  );
+  const registerBeforeAuthenticateEmail = vi.fn();
+  const registerAfterAuthenticateEmail = vi.fn();
+  InitModule(
+    ctx,
+    logger as any,
+    {} as any,
+    { ...makeInitializer(), registerBeforeAuthenticateEmail, registerAfterAuthenticateEmail } as any
+  );
+  expect(registerAfterAuthenticateEmail).toHaveBeenCalledWith(expect.any(Function));
+  expect(registerBeforeAuthenticateEmail).toHaveBeenCalledWith(expect.any(Function));
 });

@@ -87,6 +87,8 @@ declare module '@heroiclabs/nakama-runtime' {
     registerBeforeListStorageObjects(fn: (...args: any[]) => any): void;
     registerMatch(name: string, handler: MatchHandler): void;
     registerRpc(name: string, fn: (...args: any[]) => string): void;
+    registerBeforeAuthenticateEmail?(fn: (...args: any[]) => unknown): void;
+    registerAfterAuthenticateEmail?(fn: (...args: any[]) => void): void;
     registerAfterAuthenticateDevice?(fn: (...args: any[]) => void): void;
   }
 

@@ -55,6 +55,8 @@ services:
     command:
       - '--name=${NAKAMA_NODE_NAME:-pdh-nakama}'
       - '--runtime.env=PDH_ENABLE_PLAYER_PROFILES=${PDH_ENABLE_PLAYER_PROFILES:?Set profile mode explicitly after reviewing docs/PLAYER_PROFILES.md}'
+      - '--runtime.env=BONDI_AUTH_LIMITS=${BONDI_AUTH_LIMITS:-${BONDI_LIMITS:-off}}'
+      - '--runtime.env=BONDI_JOIN_LIMITS=${BONDI_JOIN_LIMITS:-${BONDI_LIMITS:-off}}'
       - '--runtime.env=BONDI_LIMITS=${BONDI_LIMITS:-off}'
       - '--runtime.env=BONDI_MFA=${BONDI_MFA:-off}'
       - '--runtime.env=BONDI_REPORT_KEY=${BONDI_REPORT_KEY:-}'

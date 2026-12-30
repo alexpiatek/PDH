@@ -1,4 +1,4 @@
-import { throttle } from './security';
+import { refundCode, throttle, limitsEnabled } from './security';
 import { profilesEnabled, requireEmailAccount } from './playerProfiles';
 import { grantTableAccess, requireTableUser } from './tableAccess';
 import type * as nkruntime from '@heroiclabs/nakama-runtime';
@@ -713,6 +713,7 @@ export function rpcCreateTable(
   payload: string | undefined
 ) {
   const userId = profilesEnabled(ctx) ? requireEmailAccount(ctx, nk) : requireTableUser(ctx);
+  throttle(ctx as { env?: Record<string, string> }, nk, 'create', userId);
   const input = parseCreateTableInput(payload);
   const runtimeNakama = nk as NakamaWithStorage;
 
@@ -760,6 +761,8 @@ export function rpcJoinByCode(
 ) {
   const userId = profilesEnabled(ctx) ? requireEmailAccount(ctx, nk) : requireTableUser(ctx);
   throttle(ctx as { env?: Record<string, string> }, nk, 'join', userId);
+  // Reserve before lookup so exhausted callers cannot probe new codes.
+  throttle(ctx as { env?: Record<string, string> }, nk, 'code', userId);
   const input = parseJoinByCodeInput(payload);
   const runtimeNakama = nk as NakamaWithStorage;
 
@@ -769,6 +772,7 @@ export function rpcJoinByCode(
     return JSON.stringify(result);
   }
 
+  refundCode(ctx as { env?: Record<string, string> }, nk, userId);
   grantTableAccess(nk, userId, input.code);
   const snapshot = resolveMatchSnapshot(runtimeNakama, stored.matchId);
   if (snapshot.found === false) {
@@ -817,7 +821,10 @@ export function rpcQuickPlay(
   nk: nkruntime.Nakama,
   payload: string | undefined
 ) {
+  const runtimeContext = ctx as { env?: Record<string, string> };
   if (profilesEnabled(ctx)) requireEmailAccount(ctx, nk);
+  if (limitsEnabled(runtimeContext, 'join'))
+    throttle(runtimeContext, nk, 'quick', requireTableUser(ctx));
   const input = parseQuickPlayInput(payload);
   const runtimeNakama = nk as NakamaWithStorage;
 

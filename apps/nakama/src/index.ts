@@ -1,4 +1,4 @@
-import { beforeEmail } from './security';
+import { afterEmail, beforeEmail, limitsEnabled } from './security';
 import { rpcPlayerProfile, rpcFreeTopUp, rpcPlayerReport, rpcAdminAccess } from './playerProfiles';
 import { protectTableStorageRead, protectTableStorageList } from './tableAccess';
 import type * as nkruntime from '@heroiclabs/nakama-runtime';
@@ -44,7 +44,15 @@ export const InitModule: nkruntime.InitModule = (ctx, logger, nk, initializer) =
     logger.warn('registerAfterAuthenticateDevice unavailable; default match auto-create disabled.');
   }
 
-  (initializer as any).registerBeforeAuthenticateEmail?.(beforeEmail);
+  if (
+    limitsEnabled(ctx, 'auth') &&
+    (typeof initializer.registerBeforeAuthenticateEmail !== 'function' ||
+      typeof initializer.registerAfterAuthenticateEmail !== 'function')
+  ) {
+    throw Error('Email throttling requires the Nakama email authentication hook.');
+  }
+  initializer.registerBeforeAuthenticateEmail?.(beforeEmail);
+  initializer.registerAfterAuthenticateEmail?.(afterEmail);
   initializer.registerBeforeReadStorageObjects(protectTableStorageRead);
   initializer.registerBeforeListStorageObjects(protectTableStorageList);
   initializer.registerRpc('pdh_player_profile', rpcPlayerProfile);

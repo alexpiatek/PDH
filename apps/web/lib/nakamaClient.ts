@@ -1,3 +1,4 @@
+import { withRetryMessage } from './nakamaRetry';
 import { Client as NakamaClient, Session } from '@heroiclabs/nakama-js';
 import type { Socket as NakamaSocket } from '@heroiclabs/nakama-js';
 
@@ -390,7 +391,7 @@ export async function callNakamaRpc<T>(
   const payload = input as Record<string, unknown>;
 
   try {
-    const response = await client.rpc(session, rpcId, payload);
+    const response = await withRetryMessage(client.rpc(session, rpcId, payload));
     return parseRpcPayload<T>(response.payload);
   } catch (error) {
     if (!isAuthError(error)) {
@@ -399,7 +400,7 @@ export async function callNakamaRpc<T>(
 
     clearSessionCache();
     session = await ensureNakamaSession();
-    const retried = await client.rpc(session, rpcId, payload);
+    const retried = await withRetryMessage(client.rpc(session, rpcId, payload));
     return parseRpcPayload<T>(retried.payload);
   }
 }
@@ -507,7 +508,9 @@ export function formatNakamaError(error: unknown): string {
 
 export async function signInWithEmail(email: string, password: string, create: boolean) {
   const generation = sessionGeneration;
-  const session = await getNakamaClient().authenticateEmail(email.trim(), password, create);
+  const session = await withRetryMessage(
+    getNakamaClient().authenticateEmail(email.trim(), password, create)
+  );
   if (generation !== sessionGeneration) throw Error('Session ended.');
   socketSingleton?.disconnect(false);
   socketSingleton = null;
@@ -578,7 +581,9 @@ export async function changePlayerPassword(currentPassword: string, newPassword:
   if (!account.email) throw new Error('An email account is required.');
   let verified: Session;
   try {
-    verified = await client.authenticateEmail(account.email, currentPassword, false);
+    verified = await withRetryMessage(
+      client.authenticateEmail(account.email, currentPassword, false)
+    );
   } catch (error) {
     if (isAuthError(error)) throw new Error('The current password is incorrect.');
     throw error;

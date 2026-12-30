@@ -87,13 +87,16 @@ rollback() {
     fi
   done
   if [[ "$update_backend" == 1 ]]; then
-    docker compose --env-file .env -f docker-compose.prod.yml up -d --force-recreate nakama
+    docker compose --env-file .env -f docker-compose.prod.yml up -d --no-deps --force-recreate nakama
   fi
   sudo -n /bin/systemctl restart "$web_service"
   wait_for_health "$api_health_url"
   # Verify the service locally even if the release's external health URL failed.
   sudo -n /bin/systemctl is-active --quiet "$web_service"
 }
+if [[ "$update_backend" == 1 && "$root" == /home/pdh/PDH ]] && ! git diff --quiet "$previous" "$sha" -- db/migrations/0008_operation_limits.sql; then
+  bash "$release/scripts/check-production-idle.sh" || { echo 'Unable to confirm idle games. Activation stopped.' >&2; exit 1; }
+fi
 trap 'rollback' ERR
 trap 'rollback; exit 1' TERM INT
 git merge --ff-only "$sha"
@@ -106,7 +109,7 @@ for artifact in "${artifacts[@]}"; do
   cp -a "$release/$artifact" "$artifact"
 done
 if [[ "$update_backend" == 1 ]]; then
-  docker compose --env-file .env -f docker-compose.prod.yml up -d --force-recreate nakama
+  docker compose --env-file .env -f docker-compose.prod.yml up -d --no-deps --force-recreate nakama
 fi
 sudo -n /bin/systemctl restart "$web_service"
 wait_for_health "$api_health_url"
