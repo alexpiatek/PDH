@@ -446,14 +446,17 @@ export async function fetchPlayerAdmin(
     | '/api/admin/player-analytics'
     | '/api/admin/system-health'
     | `/api/admin/early-access?page=${number}`
+    | '/api/admin/report'
     | '/api/admin/campaigns',
-  options?: { method: 'POST'; body: unknown }
+  options?: { method: 'POST'; body: unknown },
+  otp?: string
 ) {
   const session = await ensureNakamaSession();
   return fetch(path, {
     method: options?.method || 'GET',
     headers: {
       Authorization: `Bearer ${session.token}`,
+      ...(otp ? { 'X-Bondi-OTP': otp } : {}),
       ...(options ? { 'Content-Type': 'application/json' } : {}),
     },
     body: options ? JSON.stringify(options.body) : undefined,
@@ -541,11 +544,15 @@ export const getPlayerProfile = (displayName?: string) =>
   callNakamaRpc<PlayerProfile>('pdh_player_profile', { displayName });
 export const addFreeChips = (requestId: string) =>
   callNakamaRpc<PlayerProfile>('pdh_free_top_up', { requestId });
-export const getPlayerReport = (cursor?: string) =>
-  callNakamaRpc<{ players: Array<{ playerId: string; profile: PlayerProfile }>; cursor?: string }>(
-    'pdh_player_report',
-    { cursor }
-  );
+export async function getPlayerReport(cursor?: string) {
+  const result = await fetchPlayerAdmin('/api/admin/report', { method: 'POST', body: { cursor } });
+  if (!result.ok)
+    throw Error('Verify your login in Admin Analytics before opening the player report.');
+  return result.json() as Promise<{
+    players: Array<{ playerId: string; profile: PlayerProfile }>;
+    cursor?: string;
+  }>;
+}
 export interface PlayerProfile {
   displayName: string;
   availableChips: number;

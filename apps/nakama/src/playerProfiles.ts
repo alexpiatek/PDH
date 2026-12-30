@@ -364,7 +364,12 @@ export function rpcAdminAccess(ctx: any, _logger: unknown, nk: nkruntime.Nakama)
 export function rpcPlayerReport(ctx: any, _logger: unknown, nk: nkruntime.Nakama, payload: string) {
   requireEmailAccount(ctx, nk);
   if (!isProfileAdmin(ctx)) throw new Error('Player report is restricted to administrators.');
-  const { cursor } = JSON.parse(payload || '{}');
+  const { cursor, adminProof } = JSON.parse(payload || '{}');
+  if (
+    ctx.env?.BONDI_MFA === 'on' &&
+    (!ctx.env.BONDI_REPORT_KEY || adminProof !== ctx.env.BONDI_REPORT_KEY)
+  )
+    throw Error('Administrator verification required.');
   if (!nk.storageList) throw new Error('Player report unavailable');
   const result = nk.storageList(
     '00000000-0000-0000-0000-000000000000',

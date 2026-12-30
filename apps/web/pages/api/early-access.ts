@@ -96,7 +96,10 @@ export default async function handler(
       utmCampaign: typeof req.body.utmCampaign === 'string' ? req.body.utmCampaign : undefined,
     });
 
-    if (result.created && result.signup) {
+    if (process.env.BONDI_CONFIRM_EMAIL === 'on') {
+      const { sendConfirmation } = await import('../../lib/confirmation');
+      await sendConfirmation(email);
+    } else if (result.created && result.signup) {
       await Promise.allSettled([
         notifyEarlyAccessSignup(result.signup),
         sendEarlyAccessEmailAlert(result.signup),
@@ -106,7 +109,10 @@ export default async function handler(
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({
       ok: true,
-      message: SUCCESS_MESSAGE,
+      message:
+        process.env.BONDI_CONFIRM_EMAIL === 'on'
+          ? 'Check your inbox to confirm your subscription if you are new to the list.'
+          : SUCCESS_MESSAGE,
     });
   } catch (error) {
     console.error('early access signup failed', (error as { code?: string }).code);

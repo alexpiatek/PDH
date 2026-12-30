@@ -1,3 +1,4 @@
+import { checkFactor } from './adminFactor';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getNakamaConfig } from './nakamaClient';
 
@@ -56,6 +57,7 @@ export async function requireAdminAnalytics(
       typeof access.username !== 'string'
     )
       throw new Error('Invalid account access response');
+    if (!(await checkFactor(req, res, access.userId))) return null;
     return { userId: access.userId, username: access.username };
   } catch {
     res.status(503).json({ error: 'Account access could not be checked. Please try again.' });

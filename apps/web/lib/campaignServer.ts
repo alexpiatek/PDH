@@ -4,13 +4,14 @@ import { validateCampaign, type Campaign, type CampaignDashboard } from './campa
 
 const SENDER = 'admin@bondipoker.com';
 const ELIGIBLE =
-  'marketing_consent = true AND unsubscribed_at IS NULL AND campaign_excluded = false';
+  'marketing_consent = true AND unsubscribed_at IS NULL AND campaign_excluded = false' +
+  (process.env.BONDI_CONFIRM_EMAIL === 'on' ? ' AND confirmed_at IS NOT NULL' : '');
 function db() {
   const pool = getEarlyAccessPool();
   if (!pool) throw new Error('Signup database is not configured.');
   return pool;
 }
-function mailConfig() {
+export function mailConfig() {
   const env = process.env;
   const port = Number(env.CAMPAIGN_SMTP_PORT);
   if (env.CAMPAIGN_SEND_ENABLED !== 'true')

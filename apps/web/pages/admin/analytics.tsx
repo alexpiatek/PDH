@@ -120,6 +120,11 @@ const AdminAnalyticsPage: NextPage = () => {
 
   useEffect(() => {
     void fetchPlayerAdmin('/api/admin/me')
+      .then(async (r) => {
+        if (r.status !== 428) return r;
+        const code = window.prompt('Enter the six-digit code from your authenticator app.');
+        return code ? fetchPlayerAdmin('/api/admin/me', undefined, code.trim()) : r;
+      })
       .then(async (response) => {
         if (response.status === 401 || response.status === 403) {
           setLoadState('locked');

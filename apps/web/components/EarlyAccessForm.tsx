@@ -60,6 +60,7 @@ export default function EarlyAccessForm() {
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success'>('idle');
 
   const isSubmitting = status === 'submitting';
+  const [message, setMessage] = useState(EARLY_ACCESS_SUCCESS_MESSAGE);
   const isSuccess = status === 'success';
 
   const updateField = <Key extends keyof EarlyAccessFormFields>(
@@ -122,6 +123,7 @@ export default function EarlyAccessForm() {
       logClientEvent('early_access_signup', {
         source: 'landing_page',
       });
+      if (body?.message) setMessage(body.message);
       setStatus('success');
     } catch (error) {
       void error;
@@ -138,7 +140,7 @@ export default function EarlyAccessForm() {
         role="status"
         className="rounded-lg border border-teal-300/[0.55] bg-teal-400/[0.12] px-5 py-4 text-sm leading-6 text-teal-50 shadow-[0_0_24px_rgba(20,184,166,0.14)]"
       >
-        {EARLY_ACCESS_SUCCESS_MESSAGE}
+        {message}
       </div>
     );
   }

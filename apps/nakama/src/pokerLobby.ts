@@ -1,3 +1,4 @@
+import { throttle } from './security';
 import { profilesEnabled, requireEmailAccount } from './playerProfiles';
 import { grantTableAccess, requireTableUser } from './tableAccess';
 import type * as nkruntime from '@heroiclabs/nakama-runtime';
@@ -758,6 +759,7 @@ export function rpcJoinByCode(
   payload: string | undefined
 ) {
   const userId = profilesEnabled(ctx) ? requireEmailAccount(ctx, nk) : requireTableUser(ctx);
+  throttle(ctx as { env?: Record<string, string> }, nk, 'join', userId);
   const input = parseJoinByCodeInput(payload);
   const runtimeNakama = nk as NakamaWithStorage;
 

@@ -1,3 +1,4 @@
+import { beforeEmail } from './security';
 import { rpcPlayerProfile, rpcFreeTopUp, rpcPlayerReport, rpcAdminAccess } from './playerProfiles';
 import { protectTableStorageRead, protectTableStorageList } from './tableAccess';
 import type * as nkruntime from '@heroiclabs/nakama-runtime';
@@ -43,6 +44,7 @@ export const InitModule: nkruntime.InitModule = (ctx, logger, nk, initializer) =
     logger.warn('registerAfterAuthenticateDevice unavailable; default match auto-create disabled.');
   }
 
+  (initializer as any).registerBeforeAuthenticateEmail?.(beforeEmail);
   initializer.registerBeforeReadStorageObjects(protectTableStorageRead);
   initializer.registerBeforeListStorageObjects(protectTableStorageList);
   initializer.registerRpc('pdh_player_profile', rpcPlayerProfile);
