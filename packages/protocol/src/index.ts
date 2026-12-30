@@ -199,6 +199,7 @@ const publicStateSchema = z
     log: z.array(z.any()),
     connections: z
       .record(
+        z.string(),
         z.object({
           status: playerConnectionStatusSchema,
           graceDeadlineMs: z.number().int().nonnegative().nullable().optional(),

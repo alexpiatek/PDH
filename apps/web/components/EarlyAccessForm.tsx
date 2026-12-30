@@ -97,6 +97,7 @@ export default function EarlyAccessForm() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
+          website: (document.getElementById('signup-website') as HTMLInputElement | null)?.value,
           email: fields.email.trim(),
           name: fields.name.trim() || undefined,
           is18PlusConfirmed: fields.is18PlusConfirmed,
@@ -152,6 +153,7 @@ export default function EarlyAccessForm() {
     >
       <div className="grid gap-4">
         <div>
+          <input id="signup-website" name="website" hidden tabIndex={-1} autoComplete="off" />
           <label htmlFor="early-access-email" className="text-sm font-semibold text-white">
             Email address
           </label>

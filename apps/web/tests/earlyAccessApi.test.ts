@@ -82,7 +82,7 @@ describe('early access API notifications', () => {
       source: 'landing_page',
     });
 
-    expect(response.statusCode).toBe(201);
+    expect(response.statusCode).toBe(200);
     expect(notifyEarlyAccessSignup).toHaveBeenCalledTimes(1);
     expect(sendEarlyAccessEmailAlert).toHaveBeenCalledTimes(1);
   });
@@ -129,7 +129,7 @@ describe('early access API notifications', () => {
       source: 'landing_page',
     });
 
-    expect(response.statusCode).toBe(201);
+    expect(response.statusCode).toBe(200);
     expect(response.jsonBody).toEqual(
       expect.objectContaining({
         ok: true,

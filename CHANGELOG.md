@@ -7,6 +7,10 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Update web, email and protocol dependencies and add persistent signup limits and uniform signup responses.
+
 ### Added
 
 - Coastal poker-night homepage, shared Brad-inspired card faces with wave accents, a no-account guided practice hand, and a friend-first lobby with contextual account entry and copyable table invitations.

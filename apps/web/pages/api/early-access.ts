@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import {
+  getEarlyAccessPool,
   createEarlyAccessSignup,
   normalizeEmail,
   notifyEarlyAccessSignup,
@@ -20,6 +21,7 @@ type EarlyAccessResponse =
     };
 
 type EarlyAccessRequestBody = {
+  website?: unknown;
   email?: unknown;
   name?: unknown;
   is18PlusConfirmed?: unknown;
@@ -64,7 +66,24 @@ export default async function handler(
     });
   }
 
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.body.website) return res.status(200).json({ ok: true, message: SUCCESS_MESSAGE });
   try {
+    if (process.env.BONDI_SIGNUP_LIMITS === 'on') {
+      const pool = getEarlyAccessPool();
+      if (!pool) throw new Error('Signup database unavailable');
+      const ip = req.headers['x-bondi-client'] || req.socket.remoteAddress;
+      const result = await pool.query('SELECT public.bondi_allow_signup($1,$2) AS allowed', [
+        ip,
+        email,
+      ]);
+      if (!result.rows[0].allowed) {
+        res.setHeader('Retry-After', '900');
+        return res
+          .status(429)
+          .json({ ok: false, error: 'Too many attempts. Please try again later.' });
+      }
+    }
     const result = await createEarlyAccessSignup({
       email,
       name: typeof req.body.name === 'string' ? req.body.name : undefined,
@@ -85,15 +104,17 @@ export default async function handler(
     }
 
     res.setHeader('Cache-Control', 'no-store');
-    return res.status(result.created ? 201 : 200).json({
+    return res.status(200).json({
       ok: true,
       message: SUCCESS_MESSAGE,
     });
   } catch (error) {
-    console.error('early access signup failed', error);
+    console.error('early access signup failed', (error as { code?: string }).code);
     return res.status(500).json({
       ok: false,
       error: 'Something went wrong while joining the list. Please try again.',
     });
   }
 }
+
+export const config = { api: { bodyParser: { sizeLimit: '8kb' } } };
